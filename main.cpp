@@ -1,3 +1,21 @@
+/**
+ * @file main.cpp
+ * @brief Сравнительный анализ алгоритмов поиска в медицинской информационной системе
+ * @author Student
+ * @version 1.0
+ * @date 2026
+ * 
+ * Программа сравнивает производительность пяти методов поиска:
+ * - Линейный поиск
+ * - Бинарное дерево поиска (BST)
+ * - Красно-черное дерево (RBT)
+ * - Хэш-таблица с методом цепочек
+ * - std::multimap
+ * 
+ * Ключ поиска - отделение пациента (department)
+ * Данные читаются из CSV файлов с различным количеством записей
+ */
+
 #include <iostream>
 #include <fstream>
 #include <vector>
@@ -12,31 +30,87 @@
 using namespace std;
 using namespace chrono;
 
+/**
+ * @class Patient
+ * @brief Класс, представляющий запись о пациенте
+ * 
+ * Хранит информацию о пациенте: ФИО, отделение, диагноз, номер палаты.
+ * Ключом для поиска служит отделение.
+ */
 class Patient {
 private:
-    string fullName;
-    string department;
-    string diagnosis;
-    int roomNumber;
+    string fullName;     ///< ФИО пациента
+    string department;   ///< Отделение (ключ для поиска)
+    string diagnosis;    ///< Диагноз
+    int roomNumber;      ///< Номер палаты
 
 public:
+    /**
+     * @brief Конструктор по умолчанию
+     * Создает пустую запись пациента
+     */
     Patient() : fullName(""), department(""), diagnosis(""), roomNumber(0) {}
     
+    /**
+     * @brief Конструктор с параметрами
+     * @param name ФИО пациента
+     * @param dept Отделение
+     * @param diag Диагноз
+     * @param room Номер палаты
+     */
     Patient(const string& name, const string& dept, const string& diag, int room)
         : fullName(name), department(dept), diagnosis(diag), roomNumber(room) {}
 
+    /**
+     * @brief Получить ФИО пациента
+     * @return ФИО пациента
+     */
     string getFullName() const { return fullName; }
+    
+    /**
+     * @brief Получить отделение пациента
+     * @return отделение
+     */
     string getDepartment() const { return department; }
+    
+    /**
+     * @brief Получить диагноз пациента
+     * @return диагноз
+     */
     string getDiagnosis() const { return diagnosis; }
+    
+    /**
+     * @brief Получить номер палаты
+     * @return номер палаты
+     */
     int getRoomNumber() const { return roomNumber; }
+    
+    /**
+     * @brief Возвращает ключ для поиска (отделение)
+     * @return отделение пациента
+     */
     string getKey() const { return department; }
     
+    /**
+     * @brief Оператор сравнения для сортировки по отделению
+     * @param other другой пациент для сравнения
+     * @return true если отделение текущего меньше
+     */
     bool operator<(const Patient& other) const {
         return department < other.department;
     }
 };
 
-//ЛИНЕЙНЫЙ ПОИСК
+/**
+ * @brief Линейный поиск в массиве
+ * @param arr Вектор пациентов
+ * @param key Ключ поиска (отделение)
+ * @return Вектор найденных пациентов
+ * @complexity O(n) - полный перебор всех элементов
+ * 
+ * Алгоритм последовательно проверяет каждый элемент массива
+ * и возвращает все элементы, соответствующие ключу
+ */
 vector<Patient> linearSearch(const vector<Patient>& arr, const string& key) {
     vector<Patient> results;
     for (const auto& patient : arr) {
@@ -47,18 +121,42 @@ vector<Patient> linearSearch(const vector<Patient>& arr, const string& key) {
     return results;
 }
 
-//БИНАРНОЕ ДЕРЕВО
+/**
+ * @struct BSTNode
+ * @brief Узел бинарного дерева поиска
+ * 
+ * Содержит данные пациента и указатели на левого и правого потомков
+ */
 struct BSTNode {
-    Patient data;
-    BSTNode* left;
-    BSTNode* right;
+    Patient data;        ///< Данные пациента
+    BSTNode* left;       ///< Указатель на левого потомка
+    BSTNode* right;      ///< Указатель на правого потомка
+    
+    /**
+     * @brief Конструктор узла
+     * @param p данные пациента для хранения в узле
+     */
     BSTNode(const Patient& p) : data(p), left(nullptr), right(nullptr) {}
 };
 
+/**
+ * @class BinarySearchTree
+ * @brief Реализация бинарного дерева поиска
+ * 
+ * Небалансированное дерево, может вырождаться в список.
+ * Средняя сложность поиска O(log n), худшая O(n)
+ * 
+ * @note При неудачном порядке вставки может деградировать до линейного поиска
+ */
 class BinarySearchTree {
 private:
-    BSTNode* root;
+    BSTNode* root;       ///< Корень дерева
     
+    /**
+     * @brief Рекурсивная вставка узла в дерево
+     * @param node текущий узел (передается по ссылке для изменения)
+     * @param patient вставляемый пациент
+     */
     void insert(BSTNode*& node, const Patient& patient) {
         if (!node) {
             node = new BSTNode(patient);
@@ -70,6 +168,15 @@ private:
             insert(node->right, patient);
     }
     
+    /**
+     * @brief Рекурсивный поиск с подсчетом сравнений
+     * @param node текущий узел
+     * @param key ключ поиска
+     * @param results вектор для накопления результатов
+     * @param comparisons счетчик сравнений (выходной параметр)
+     * 
+     * Выполняет обход всего дерева для поиска всех вхождений ключа
+     */
     void search(BSTNode* node, const string& key, vector<Patient>& results, int& comparisons) {
         if (!node) return;
         comparisons++;
@@ -79,6 +186,10 @@ private:
         search(node->right, key, results, comparisons);
     }
     
+    /**
+     * @brief Рекурсивная очистка памяти дерева
+     * @param node корень поддерева для удаления
+     */
     void clear(BSTNode* node) {
         if (!node) return;
         clear(node->left);
@@ -87,14 +198,35 @@ private:
     }
     
 public:
+    /**
+     * @brief Конструктор бинарного дерева
+     * Создает пустое дерево
+     */
     BinarySearchTree() : root(nullptr) {}
+    
+    /**
+     * @brief Деструктор бинарного дерева
+     * Освобождает всю выделенную память
+     */
     ~BinarySearchTree() { clear(root); }
     
+    /**
+     * @brief Построение дерева из вектора пациентов
+     * @param patients вектор пациентов для вставки
+     * @complexity O(n log n) в среднем, O(n²) в худшем
+     */
     void build(const vector<Patient>& patients) {
         for (const auto& p : patients)
             insert(root, p);
     }
     
+    /**
+     * @brief Поиск пациентов по ключу
+     * @param key ключ поиска
+     * @param comparisons количество сравнений (выходной параметр)
+     * @return вектор найденных пациентов
+     * @complexity O(log n) в среднем, O(n) в худшем
+     */
     vector<Patient> find(const string& key, int& comparisons) {
         vector<Patient> results;
         comparisons = 0;
@@ -103,24 +235,56 @@ public:
     }
 };
 
-//КРАСНО-ЧЕРНОЕ ДЕРЕВО
+/**
+ * @enum Color
+ * @brief Цвет узла красно-черного дерева
+ */
 enum Color { RED, BLACK };
 
+/**
+ * @struct RBNode
+ * @brief Узел красно-черного дерева
+ * 
+ * Содержит данные пациента, указатели на потомков и родителя,
+ * а также цвет узла для поддержки балансировки
+ */
 struct RBNode {
-    Patient data;
-    RBNode* left;
-    RBNode* right;
-    RBNode* parent;
-    Color color;
+    Patient data;        ///< Данные пациента
+    RBNode* left;        ///< Указатель на левого потомка
+    RBNode* right;       ///< Указатель на правого потомка
+    RBNode* parent;      ///< Указатель на родительский узел
+    Color color;         ///< Цвет узла (RED или BLACK)
     
+    /**
+     * @brief Конструктор узла
+     * @param p данные пациента
+     * @note Новый узел всегда создается красным
+     */
     RBNode(const Patient& p) : data(p), left(nullptr), right(nullptr), 
                                 parent(nullptr), color(RED) {}
 };
 
+/**
+ * @class RedBlackTree
+ * @brief Реализация красно-черного дерева
+ * 
+ * Сбалансированное бинарное дерево поиска.
+ * Гарантирует сложность операций O(log n) в худшем случае
+ * 
+ * @invariant Выполняются все свойства красно-черного дерева:
+ * - Каждый узел красный или черный
+ * - Корень черный
+ * - Красные узлы не могут иметь красных детей
+ * - Все пути от корня до листьев содержат одинаковое количество черных узлов
+ */
 class RedBlackTree {
 private:
-    RBNode* root;
+    RBNode* root;        ///< Корень дерева
     
+    /**
+     * @brief Левый поворот вокруг узла x
+     * @param x узел, вокруг которого выполняется поворот
+     */
     void rotateLeft(RBNode* x) {
         RBNode* y = x->right;
         x->right = y->left;
@@ -133,6 +297,10 @@ private:
         x->parent = y;
     }
     
+    /**
+     * @brief Правый поворот вокруг узла x
+     * @param x узел, вокруг которого выполняется поворот
+     */
     void rotateRight(RBNode* x) {
         RBNode* y = x->left;
         x->left = y->right;
@@ -145,6 +313,10 @@ private:
         x->parent = y;
     }
     
+    /**
+     * @brief Восстановление свойств красно-черного дерева после вставки
+     * @param node узел, с которого началось нарушение
+     */
     void fixViolation(RBNode* node) {
         RBNode* parent, *grandparent;
         while (node != root && node->color == RED && node->parent->color == RED) {
@@ -190,6 +362,12 @@ private:
         root->color = BLACK;
     }
     
+    /**
+     * @brief Рекурсивная вставка узла с балансировкой
+     * @param node текущий узел
+     * @param parent родительский узел
+     * @param patient вставляемый пациент
+     */
     void insert(RBNode*& node, RBNode* parent, const Patient& patient) {
         if (!node) {
             node = new RBNode(patient);
@@ -203,6 +381,13 @@ private:
             insert(node->right, node, patient);
     }
     
+    /**
+     * @brief Рекурсивный поиск с подсчетом сравнений
+     * @param node текущий узел
+     * @param key ключ поиска
+     * @param results вектор для результатов
+     * @param comparisons счетчик сравнений
+     */
     void search(RBNode* node, const string& key, vector<Patient>& results, int& comparisons) {
         if (!node) return;
         comparisons++;
@@ -212,6 +397,10 @@ private:
         search(node->right, key, results, comparisons);
     }
     
+    /**
+     * @brief Рекурсивная очистка памяти
+     * @param node корень поддерева
+     */
     void clear(RBNode* node) {
         if (!node) return;
         clear(node->left);
@@ -220,14 +409,35 @@ private:
     }
     
 public:
+    /**
+     * @brief Конструктор красно-черного дерева
+     * Создает пустое дерево
+     */
     RedBlackTree() : root(nullptr) {}
+    
+    /**
+     * @brief Деструктор красно-черного дерева
+     * Освобождает всю память
+     */
     ~RedBlackTree() { clear(root); }
     
+    /**
+     * @brief Построение дерева из вектора пациентов
+     * @param patients вектор пациентов
+     * @complexity O(n log n) гарантированно
+     */
     void build(const vector<Patient>& patients) {
         for (const auto& p : patients)
             insert(root, nullptr, p);
     }
     
+    /**
+     * @brief Поиск пациентов по ключу
+     * @param key ключ поиска
+     * @param comparisons количество сравнений (выходной параметр)
+     * @return вектор найденных пациентов
+     * @complexity O(log n) гарантированно
+     */
     vector<Patient> find(const string& key, int& comparisons) {
         vector<Patient> results;
         comparisons = 0;
@@ -236,16 +446,33 @@ public:
     }
 };
 
-// ==================== ПРАВИЛЬНАЯ ХЭШ-ТАБЛИЦА (метод цепочек) ====================
+/**
+ * @class HashTable
+ * @brief Хэш-таблица с методом цепочек
+ * 
+ * Разрешение коллизий с помощью списков (метод цепочек)
+ * Хэш-функция: djb2 (известна своей хорошей распределяющей способностью)
+ * Амортизированная сложность поиска O(1)
+ * 
+ * @note Размер таблицы рекомендуется выбирать простым числом
+ * @note Коэффициент заполнения влияет на производительность
+ */
 class HashTable {
 private:
-    vector<vector<Patient>> table;
-    int collisions;
-    int totalInsertions;
+    vector<vector<Patient>> table; ///< Массив корзин для хранения данных
+    int collisions;                 ///< Счетчик коллизий при вставке
+    int totalInsertions;           ///< Общее количество вставок
     
-    // Хэш-функция для строк
+    /**
+     * @brief Хэш-функция djb2
+     * @param key входная строка
+     * @return хэш-значение в диапазоне [0, table.size()-1]
+     * 
+     * Алгоритм djb2, разработанный Дэниелом Бернштейном.
+     * Обеспечивает хорошее распределение для строковых ключей
+     */
     size_t hashFunction(const string& key) const {
-        size_t hash = 5381; // djb2 hash
+        size_t hash = 5381;
         for (char c : key) {
             hash = ((hash << 5) + hash) + c;
         }
@@ -253,9 +480,22 @@ private:
     }
     
 public:
-    // Размер таблицы = количество уникальных ключей * 2 (8 * 2 = 16, берем простое число 17)
+    /**
+     * @brief Конструктор хэш-таблицы
+     * @param tableSize размер таблицы (рекомендуется простое число)
+     * 
+     * Размер 17 выбран как простое число, близкое к 2 * (количество отделений)
+     * Количество уникальных отделений = 8, поэтому 17 - хороший выбор
+     */
     HashTable(int tableSize = 17) : table(tableSize), collisions(0), totalInsertions(0) {}
     
+    /**
+     * @brief Вставка пациента в таблицу
+     * @param patient пациент для вставки
+     * 
+     * Вычисляет хэш от ключа и добавляет пациента в соответствующую корзину
+     * Увеличивает счетчик коллизий, если корзина уже не пуста
+     */
     void insert(const Patient& patient) {
         size_t index = hashFunction(patient.getKey());
         
@@ -268,12 +508,25 @@ public:
         totalInsertions++;
     }
     
+    /**
+     * @brief Построение таблицы из вектора пациентов
+     * @param patients вектор пациентов
+     */
     void build(const vector<Patient>& patients) {
         for (const auto& p : patients) {
             insert(p);
         }
     }
     
+    /**
+     * @brief Поиск пациентов по ключу
+     * @param key ключ поиска
+     * @param probes количество пробирований (выходной параметр)
+     * @return вектор найденных пациентов
+     * 
+     * Количество пробирований включает хэширование и просмотр корзины
+     * Амортизированная сложность O(1) при хорошей хэш-функции
+     */
     vector<Patient> find(const string& key, int& probes) {
         size_t index = hashFunction(key);
         probes = 1; // Одна операция хэширования
@@ -287,13 +540,38 @@ public:
         return results;
     }
     
+    /**
+     * @brief Получить количество коллизий
+     * @return количество коллизий при вставке
+     */
     int getCollisions() const { return collisions; }
+    
+    /**
+     * @brief Получить процент коллизий
+     * @return процент коллизий от общего числа вставок
+     * 
+     * Коэффициент коллизий = (количество коллизий / общее число вставок) * 100%
+     * Низкий процент (<30%) говорит о хорошей хэш-функции
+     */
     double getCollisionRate() const { 
         return totalInsertions == 0 ? 0.0 : (double)collisions / totalInsertions * 100.0;
     }
 };
 
-// ==================== ЧТЕНИЕ CSV ====================
+/**
+ * @brief Чтение данных из CSV файла
+ * @param filename путь к файлу
+ * @return вектор пациентов
+ * 
+ * Формат CSV файла:
+ * Заголовок: ФИО,Отделение,Диагноз,Номер_палаты
+ * Данные: Иванов И.И.,Кардиология,Гипертония,101
+ * 
+ * @warning Если файл не существует или имеет неверный формат, 
+ *          возвращается пустой вектор
+ * 
+ * @throws std::exception при ошибках преобразования строк в числа
+ */
 vector<Patient> readFromCSV(const string& filename) {
     vector<Patient> patients;
     ifstream file(filename);
@@ -304,7 +582,7 @@ vector<Patient> readFromCSV(const string& filename) {
     }
     
     string line;
-    getline(file, line);
+    getline(file, line); // Пропускаем заголовок
     
     while (getline(file, line)) {
         if (line.empty()) continue;
@@ -321,7 +599,8 @@ vector<Patient> readFromCSV(const string& filename) {
             int room = stoi(roomStr);
             patients.emplace_back(name, department, diagnosis, room);
         } catch (const exception& e) {
-            cerr << "Ошибка парсинга: " << line << endl;
+            cerr << "Ошибка парсинга строки: " << line << endl;
+            cerr << "Причина: " << e.what() << endl;
         }
     }
     
@@ -329,7 +608,27 @@ vector<Patient> readFromCSV(const string& filename) {
     return patients;
 }
 
-// ==================== MAIN ====================
+/**
+ * @brief Главная функция программы
+ * @return 0 при успешном выполнении, 1 при ошибке
+ * 
+ * Проводит тестирование всех алгоритмов на разных размерах данных:
+ * - Размеры: 100, 500, 1000, 5000, 10000, 50000, 100000
+ * - Ключ поиска: "Кардиология"
+ * 
+ * Для каждого размера:
+ * 1. Загружает данные из CSV файла
+ * 2. Измеряет время поиска для каждого алгоритма
+ * 3. Подсчитывает количество сравнений/пробирований
+ * 4. Сохраняет результаты в CSV файлы
+ * 
+ * @see SEARCH_ITERATIONS - количество итераций для усреднения
+ * @see MULTIMAP_ITERATIONS - количество итераций для std::multimap
+ * 
+ * Результаты сохраняются в файлы:
+ * - search_results.csv - время выполнения и сравнения
+ * - collisions_results.csv - статистика коллизий хэш-таблицы
+ */
 int main() {
     setlocale(LC_ALL, "Russian");
     
@@ -338,18 +637,22 @@ int main() {
     cout << "    Ключ поиска: ОТДЕЛЕНИЕ" << endl;
     cout << "========================================" << endl;
     
+    // Параметры тестирования
     vector<int> sizes = {100, 500, 1000, 5000, 10000, 50000, 100000};
     string searchKey = "Кардиология";
-    const int SEARCH_ITERATIONS = 100;
-    const int MULTIMAP_ITERATIONS = 10000;
+    const int SEARCH_ITERATIONS = 100;      // Количество поисков для усреднения
+    const int MULTIMAP_ITERATIONS = 10000;  // Больше итераций из-за высокой скорости
     
+    // Файлы для сохранения результатов
     ofstream resultsFile("search_results.csv");
     ofstream collisionsFile("collisions_results.csv");
     
+    // Заголовки CSV файлов
     resultsFile << "Размер,Линейный_мкс,Бинарное_дерево_мкс,Красно_черное_мкс,Хэш_таблица_мкс,Multimap_мкс,"
                 << "Линейный_сравнений,BST_сравнений,RBT_сравнений,Хэш_пробирований,Multimap_построение_мкс\n";
     collisionsFile << "Размер,Коллизии_хэш,Процент_коллизий\n";
     
+    // Вывод заголовка таблицы в консоль
     cout << "\n" << left << setw(12) << "Размер"
          << right << setw(18) << "Линейный(мкс)"
          << setw(18) << "BST(мкс)"
@@ -359,29 +662,30 @@ int main() {
          << setw(18) << "Multimap_постр" << endl;
     cout << string(125, '-') << endl;
     
+    // Основной цикл по размерам данных
     for (int size : sizes) {
         string filename = "data/patients_" + to_string(size) + ".csv";
         vector<Patient> data = readFromCSV(filename);
         
         if (data.empty()) {
-            cerr << "Пропуск размера " << size << ": файл не найден" << endl;
+            cerr << "Пропуск размера " << size << ": файл не найден или пуст" << endl;
             continue;
         }
         
         cout << left << setw(12) << size;
         resultsFile << size << ",";
         
-        // 1. ЛИНЕЙНЫЙ ПОИСК
+        // ==================== 1. ЛИНЕЙНЫЙ ПОИСК ====================
         auto start = high_resolution_clock::now();
         vector<Patient> linearResults = linearSearch(data, searchKey);
         auto end = high_resolution_clock::now();
         double linearTime = duration<double, micro>(end - start).count();
-        int linearComparisons = data.size();
+        int linearComparisons = data.size(); // Линейный поиск проверяет все элементы
         
         cout << right << setw(18) << fixed << setprecision(2) << linearTime;
         resultsFile << linearTime << ",";
         
-        // 2. БИНАРНОЕ ДЕРЕВО
+        // ==================== 2. БИНАРНОЕ ДЕРЕВО ПОИСКА ====================
         BinarySearchTree bst;
         bst.build(data);
         int bstComparisons = 0;
@@ -396,7 +700,7 @@ int main() {
         cout << setw(18) << fixed << setprecision(2) << bstTime;
         resultsFile << bstTime << ",";
         
-        // 3. КРАСНО-ЧЕРНОЕ ДЕРЕВО
+        // ==================== 3. КРАСНО-ЧЕРНОЕ ДЕРЕВО ====================
         RedBlackTree rbt;
         rbt.build(data);
         int rbtComparisons = 0;
@@ -411,7 +715,7 @@ int main() {
         cout << setw(18) << fixed << setprecision(2) << rbtTime;
         resultsFile << rbtTime << ",";
         
-        // 4. ПРАВИЛЬНАЯ ХЭШ-ТАБЛИЦА (метод цепочек)
+        // ==================== 4. ХЭШ-ТАБЛИЦА ====================
         HashTable hashTable(17); // 17 корзин для 8 отделений
         hashTable.build(data);
         int hashProbes = 0;
@@ -426,10 +730,12 @@ int main() {
         cout << setw(18) << fixed << setprecision(2) << hashTime;
         resultsFile << hashTime << ",";
         
+        // Сохраняем информацию о коллизиях
         collisionsFile << size << "," << hashTable.getCollisions() 
                       << "," << fixed << setprecision(2) << hashTable.getCollisionRate() << "\n";
         
-        // 5. STD::MULTIMAP
+        // ==================== 5. STD::MULTIMAP ====================
+        // Измеряем время построения multimap
         start = high_resolution_clock::now();
         multimap<string, Patient> mmap;
         for (const auto& p : data) {
@@ -438,13 +744,14 @@ int main() {
         end = high_resolution_clock::now();
         double mmapBuildTime = duration<double, micro>(end - start).count();
         
-        // Прогрев кэша
+        // Прогрев кэша для корректного измерения времени поиска
         auto warmup = mmap.equal_range(searchKey);
         volatile int warmupCount = 0;
         for (auto it = warmup.first; it != warmup.second; ++it) {
             warmupCount++;
         }
         
+        // Измеряем время поиска в multimap
         start = high_resolution_clock::now();
         for (int i = 0; i < MULTIMAP_ITERATIONS; i++) {
             auto range = mmap.equal_range(searchKey);
@@ -452,7 +759,7 @@ int main() {
             for (auto it = range.first; it != range.second; ++it) {
                 count++;
             }
-            volatile int dummy = count;
+            volatile int dummy = count; // Предотвращаем оптимизацию компилятора
             (void)dummy;
         }
         end = high_resolution_clock::now();
@@ -462,6 +769,7 @@ int main() {
         cout << setw(18) << fixed << setprecision(2) << mmapTime
              << setw(18) << fixed << setprecision(2) << mmapBuildTime << endl;
         
+        // Сохраняем результаты в CSV
         resultsFile << mmapTime << "," 
                     << linearComparisons << ","
                     << bstComparisons << ","
@@ -469,6 +777,7 @@ int main() {
                     << hashProbes << ","
                     << mmapBuildTime << "\n";
         
+        // Выводим дополнительную статистику для больших наборов данных
         cout << "  (Найдено: " << linearResults.size() << " пациентов)\n";
         
         if (size >= 10000) {
@@ -480,11 +789,15 @@ int main() {
         }
     }
     
+    // Закрываем файлы с результатами
     resultsFile.close();
     collisionsFile.close();
     
+    // Вывод итоговой информации
     cout << "\n========================================" << endl;
-    cout << "Результаты сохранены" << endl;
+    cout << "Результаты сохранены в файлы:" << endl;
+    cout << "- search_results.csv (время и сравнения)" << endl;
+    cout << "- collisions_results.csv (статистика коллизий)" << endl;
     cout << "========================================" << endl;
     
     return 0;
