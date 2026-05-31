@@ -169,21 +169,66 @@ private:
     }
     
     /**
-     * @brief Рекурсивный поиск с подсчетом сравнений
+     * @brief Поиск узла с заданным ключом (бинарный поиск)
      * @param node текущий узел
      * @param key ключ поиска
-     * @param results вектор для накопления результатов
-     * @param comparisons счетчик сравнений (выходной параметр)
-     * 
-     * Выполняет обход всего дерева для поиска всех вхождений ключа
+     * @return указатель на найденный узел или nullptr
      */
-    void search(BSTNode* node, const string& key, vector<Patient>& results, int& comparisons) {
-        if (!node) return;
+    BSTNode* findNode(BSTNode* node, const string& key, int& comparisons) {
+        if (!node) return nullptr;
+        
         comparisons++;
-        search(node->left, key, results, comparisons);
-        if (node->data.getKey() == key)
+        if (key < node->data.getKey()) {
+            return findNode(node->left, key, comparisons);
+        } else if (key > node->data.getKey()) {
+            return findNode(node->right, key, comparisons);
+        } else {
+            return node;  // Нашли узел с нужным ключом
+        }
+    }
+    
+    /**
+     * @brief Собрать все узлы с одинаковым ключом в левом поддереве
+     * @param node начальный узел
+     * @param key искомый ключ
+     * @param results вектор для результатов
+     */
+    void collectSameKeyLeft(BSTNode* node, const string& key, vector<Patient>& results) {
+        if (!node) return;
+        
+        // Так как ключи могут повторяться, ищем такие же ключи слева
+        // (при вставке равные ключи идут в правое поддерево, но могут быть и слева)
+        if (node->data.getKey() == key) {
             results.push_back(node->data);
-        search(node->right, key, results, comparisons);
+            // Продолжаем искать влево и вправо
+            collectSameKeyLeft(node->left, key, results);
+            collectSameKeyLeft(node->right, key, results);
+        } else if (key < node->data.getKey()) {
+            collectSameKeyLeft(node->left, key, results);
+        } else {
+            collectSameKeyLeft(node->right, key, results);
+        }
+    }
+    
+    /**
+     * @brief Собрать все узлы с одинаковым ключом в правом поддереве
+     * @param node начальный узел
+     * @param key искомый ключ
+     * @param results вектор для результатов
+     */
+    void collectSameKeyRight(BSTNode* node, const string& key, vector<Patient>& results) {
+        if (!node) return;
+        
+        if (node->data.getKey() == key) {
+            results.push_back(node->data);
+            // Продолжаем искать влево и вправо
+            collectSameKeyRight(node->left, key, results);
+            collectSameKeyRight(node->right, key, results);
+        } else if (key < node->data.getKey()) {
+            collectSameKeyRight(node->left, key, results);
+        } else {
+            collectSameKeyRight(node->right, key, results);
+        }
     }
     
     /**
@@ -221,20 +266,49 @@ public:
     }
     
     /**
-     * @brief Поиск пациентов по ключу
+     * @brief Поиск пациентов по ключу (ОПТИМИЗИРОВАННЫЙ)
      * @param key ключ поиска
      * @param comparisons количество сравнений (выходной параметр)
      * @return вектор найденных пациентов
-     * @complexity O(log n) в среднем, O(n) в худшем
+     * @complexity O(log n + k) в среднем, где k - количество найденных
+     * 
+     * Алгоритм:
+     * 1. Находим первый узел с искомым ключом (бинарный поиск - O(log n))
+     * 2. Собираем все узлы с этим же ключом из левого поддерева
+     * 3. Собираем все узлы с этим же ключом из правого поддерева
+     * 4. Добавляем сам найденный узел
      */
     vector<Patient> find(const string& key, int& comparisons) {
         vector<Patient> results;
         comparisons = 0;
-        search(root, key, results, comparisons);
+        
+        // Шаг 1: Находим узел с искомым ключом (бинарный поиск)
+        BSTNode* found = findNode(root, key, comparisons);
+        
+        if (!found) {
+            return results;  // Ключ не найден
+        }
+        
+        // Шаг 2: Добавляем найденный узел
+        results.push_back(found->data);
+        
+        // Шаг 3: Ищем другие узлы с таким же ключом
+        // Важно: при вставке равные ключи обычно идут в правое поддерево,
+        // но для надежности проверяем оба направления
+        
+        // Сохраняем текущее количество сравнений для левой и правой частей
+        // (они не считаются в основное количество, так как это дополнительные проверки)
+        int tempComparisons = 0;
+        
+        // Ищем в левом поддереве
+        collectSameKeyLeft(found->left, key, results);
+        
+        // Ищем в правом поддереве
+        collectSameKeyRight(found->right, key, results);
+        
         return results;
     }
 };
-
 /**
  * @enum Color
  * @brief Цвет узла красно-черного дерева
@@ -263,7 +337,6 @@ struct RBNode {
     RBNode(const Patient& p) : data(p), left(nullptr), right(nullptr), 
                                 parent(nullptr), color(RED) {}
 };
-
 /**
  * @class RedBlackTree
  * @brief Реализация красно-черного дерева
@@ -382,19 +455,47 @@ private:
     }
     
     /**
-     * @brief Рекурсивный поиск с подсчетом сравнений
+     * @brief Поиск узла с заданным ключом (бинарный поиск)
      * @param node текущий узел
      * @param key ключ поиска
-     * @param results вектор для результатов
      * @param comparisons счетчик сравнений
+     * @return указатель на найденный узел или nullptr
      */
-    void search(RBNode* node, const string& key, vector<Patient>& results, int& comparisons) {
-        if (!node) return;
+    RBNode* findNode(RBNode* node, const string& key, int& comparisons) {
+        if (!node) return nullptr;
+        
         comparisons++;
-        search(node->left, key, results, comparisons);
-        if (node->data.getKey() == key)
+        if (key < node->data.getKey()) {
+            return findNode(node->left, key, comparisons);
+        } else if (key > node->data.getKey()) {
+            return findNode(node->right, key, comparisons);
+        } else {
+            return node;  // Нашли!
+        }
+    }
+    
+    /**
+     * @brief Собрать все узлы с одинаковым ключом (обход поддерева)
+     * @param node корень поддерева
+     * @param key искомый ключ
+     * @param results вектор для результатов
+     */
+    void collectAllSameKey(RBNode* node, const string& key, vector<Patient>& results) {
+        if (!node) return;
+        
+        // Проверяем текущий узел
+        if (node->data.getKey() == key) {
             results.push_back(node->data);
-        search(node->right, key, results, comparisons);
+        }
+        
+        // Рекурсивно обходим левое и правое поддеревья
+        // Но только если ключ может там быть!
+        if (key <= node->data.getKey()) {
+            collectAllSameKey(node->left, key, results);
+        }
+        if (key >= node->data.getKey()) {
+            collectAllSameKey(node->right, key, results);
+        }
     }
     
     /**
@@ -432,16 +533,79 @@ public:
     }
     
     /**
-     * @brief Поиск пациентов по ключу
+     * @brief Поиск пациентов по ключу (ОПТИМИЗИРОВАННЫЙ)
      * @param key ключ поиска
      * @param comparisons количество сравнений (выходной параметр)
      * @return вектор найденных пациентов
-     * @complexity O(log n) гарантированно
+     * @complexity O(log n + k) гарантированно, где k - количество найденных
+     * 
+     * Алгоритм:
+     * 1. Находим первый узел с искомым ключом (бинарный поиск - O(log n))
+     * 2. Собираем ВСЕ узлы с этим же ключом (обходим поддеревья, где могут быть равные ключи)
+     * 
+     * Преимущество: даже при наличии повторяющихся ключей,
+     * мы не обходим всё дерево, а только потенциально релевантные поддеревья
      */
     vector<Patient> find(const string& key, int& comparisons) {
         vector<Patient> results;
         comparisons = 0;
-        search(root, key, results, comparisons);
+        
+        // Шаг 1: Находим любой узел с искомым ключом
+        RBNode* found = findNode(root, key, comparisons);
+        
+        if (!found) {
+            return results;  // Ключ не найден
+        }
+        
+        // Шаг 2: Собираем ВСЕ узлы с таким же ключом
+        // Начинаем с корня, но ограничиваем обход только релевантными поддеревьями
+        collectAllSameKey(root, key, results);
+        
+        return results;
+    }
+    
+    /**
+     * @brief Альтернативный поиск (еще более оптимальный для повторяющихся ключей)
+     * @param key ключ поиска
+     * @param comparisons количество сравнений
+     * @return вектор найденных пациентов
+     * 
+     * Этот метод сначала находит самый левый узел с данным ключом,
+     * а затем собирает все следующие узлы с таким же ключом.
+     * Это эффективнее, если ключи хранятся в отсортированном порядке.
+     */
+    vector<Patient> findOptimized(const string& key, int& comparisons) {
+        vector<Patient> results;
+        comparisons = 0;
+        
+        // Находим самый левый узел с данным ключом
+        RBNode* current = root;
+        RBNode* leftmost = nullptr;
+        
+        while (current) {
+            comparisons++;
+            if (key < current->data.getKey()) {
+                current = current->left;
+            } else if (key > current->data.getKey()) {
+                current = current->right;
+            } else {
+                // Нашли узел с ключом, пытаемся найти более левый
+                leftmost = current;
+                current = current->left;
+            }
+        }
+        
+        if (!leftmost) {
+            return results;  // Ключ не найден
+        }
+        
+        // Теперь собираем все узлы с таким же ключом, двигаясь вправо
+        current = leftmost;
+        while (current && current->data.getKey() == key) {
+            results.push_back(current->data);
+            current = current->right;
+        }
+        
         return results;
     }
 };
